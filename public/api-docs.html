@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - เอกสาร API</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <style>
+    .swagger-ui .topbar { display: none; }
+    .swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag { font-family: 'Prompt', system-ui, sans-serif; }
+    .api-intro code { background: #eef2ff; padding: 2px 6px; border-radius: 4px; }
+    .api-intro ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <div class="card api-intro" style="margin-bottom:20px">
+      <h2>📘 เอกสาร API สำหรับเชื่อมต่อ Chatbot</h2>
+      <p class="muted" style="margin:0">
+        Base URL: <code id="baseUrl"></code> ·
+        OpenAPI spec: <a id="specLink" href="/api/openapi.json" target="_blank"><code>/api/openapi.json</code></a>
+      </p>
+      <ol>
+        <li>API ที่ไม่มีกุญแจ 🔒 เรียกได้เลย เช่น <code>GET /api/products?q=เสื้อ</code> สำหรับให้บอตตอบเรื่องสินค้า</li>
+        <li>API ที่มีกุญแจ ให้เรียก <code>POST /api/auth/login</code> ก่อน แล้วนำ <code>token</code> ไปใส่ header <code>Authorization: Bearer &lt;token&gt;</code></li>
+        <li>ทดลองยิงในหน้านี้ได้: กด <b>Authorize</b> แล้ววาง token จากนั้นกด <b>Try it out</b> ที่ API ที่ต้องการ</li>
+      </ol>
+    </div>
+
+    <div id="swagger" class="card" style="padding:0"></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    document.getElementById('baseUrl').textContent = location.origin;
+
+    const ui = SwaggerUIBundle({
+      url: '/api/openapi.json',
+      dom_id: '#swagger',
+      deepLinking: true,
+      docExpansion: 'list',
+      defaultModelsExpandDepth: 0,
+      persistAuthorization: true,
+      onComplete: () => {
+        // ถ้าล็อกอินบนเว็บอยู่แล้ว ใส่ token ให้อัตโนมัติ
+        if (Auth.token) ui.preauthorizeApiKey('bearerAuth', Auth.token);
+      },
+    });
+  </script>
+</body>
+</html>

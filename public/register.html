@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - สมัครสมาชิก</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <form id="form" class="card auth-box">
+      <h2>สมัครสมาชิก</h2>
+      <div class="field">
+        <label for="fullName">ชื่อ</label>
+        <input id="fullName" required autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="email">อีเมล</label>
+        <input id="email" type="email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">รหัสผ่าน (อย่างน้อย 6 ตัว)</label>
+        <input id="password" type="password" minlength="6" required autocomplete="new-password">
+      </div>
+      <p class="error" id="error"></p>
+      <button class="btn btn-primary btn-block">สมัครสมาชิก</button>
+      <p class="center muted">มีบัญชีแล้ว? <a href="/login.html">เข้าสู่ระบบ</a></p>
+    </form>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        const data = await api('/auth/register', {
+          method: 'POST',
+          body: { name: fullName.value, email: email.value, password: password.value },
+        });
+        Auth.save(data);
+        location.href = '/';
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

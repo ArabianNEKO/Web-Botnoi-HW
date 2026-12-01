@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - หลังบ้าน</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <h1>ระบบหลังบ้าน</h1>
+    <div class="tabs">
+      <button class="btn tab active" data-tab="dashboard">📊 ภาพรวม</button>
+      <button class="btn tab" data-tab="products">📦 จัดการสินค้า</button>
+      <button class="btn tab" data-tab="orders">🧾 คำสั่งซื้อ</button>
+    </div>
+
+    <!-- ภาพรวม -->
+    <section id="tab-dashboard">
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <!-- สินค้า -->
+    <section id="tab-products" hidden>
+      <form id="productForm" class="card" style="margin-bottom:20px">
+        <h3 id="formTitle">เพิ่มสินค้าใหม่</h3>
+        <input type="hidden" id="pId">
+        <div class="form-grid">
+          <div class="field"><label>ชื่อสินค้า</label><input id="pName" required></div>
+          <div class="field"><label>URL รูปภาพ</label><input id="pImage" type="url" placeholder="https://..."></div>
+          <div class="field"><label>ราคา (บาท)</label><input id="pPrice" type="number" min="0" step="0.01" required></div>
+          <div class="field"><label>สต็อก</label><input id="pStock" type="number" min="0" step="1" required></div>
+          <div class="field full"><label>รายละเอียด</label><textarea id="pDesc" rows="2"></textarea></div>
+        </div>
+        <p class="error" id="pError"></p>
+        <div class="row">
+          <button class="btn btn-primary" id="saveBtn">บันทึก</button>
+          <button type="button" class="btn btn-ghost" id="cancelEdit" hidden>ยกเลิกการแก้ไข</button>
+        </div>
+      </form>
+
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th></th><th>ชื่อ</th><th>ราคา</th><th>สต็อก</th><th></th></tr></thead>
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- คำสั่งซื้อ -->
+    <section id="tab-orders" hidden>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>ลูกค้า</th><th>สินค้า</th><th>ยอดรวม</th><th>วันที่</th><th>สถานะ</th></tr></thead>
+          <tbody id="orderRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    if (Auth.user?.role !== 'admin') location.href = '/login.html?next=/admin.html';
+
+    let products = [];
+
+    // ---------- Tabs ----------
+    document.querySelector('.tabs').addEventListener('click', (e) => {
+      const tab = e.target.dataset.tab;
+      if (!tab) return;
+      document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === e.target));
+      ['dashboard', 'products', 'orders'].forEach((t) => (document.getElementById(`tab-${t}`).hidden = t !== tab));
+      ({ dashboard: loadStats, products: loadProducts, orders: loadOrders })[tab]();
+    });
+
+    // ---------- Dashboard ----------
+    async function loadStats() {
+      try {
+        const s = await api('/orders/stats');
+        document.getElementById('stats').innerHTML = [
+          ['ยอดขายรวม', baht(s.revenue)],
+          ['คำสั่งซื้อทั้งหมด', s.orders],
+          ['รอดำเนินการ', s.pending],
+          ['สินค้า', s.products],
+          ['ลูกค้า', s.customers],
+        ].map(([k, v]) => `<div class="card stat"><div class="muted">${k}</div><div class="num">${v}</div></div>`).join('');
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    // ---------- Products ----------
+    async function loadProducts() {
+      try {
+        products = await api('/products');
+        document.getElementById('productRows').innerHTML = products.map((p) => `
+          <tr>
+            <td>${p.image_url ? `<img class="thumb" src="${esc(p.image_url)}" alt="">` : '<div class="img-ph">📦</div>'}</td>
+            <td>${esc(p.name)}</td>
+            <td>${baht(p.price)}</td>
+            <td>${p.stock}</td>
+            <td class="row">
+              <button class="btn btn-ghost btn-sm" data-edit="${p.id}">แก้ไข</button>
+              <button class="btn btn-danger btn-sm" data-del="${p.id}">ลบ</button>
+            </td>
+          </tr>`).join('');
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    function resetForm() {
+      document.getElementById('productForm').reset();
+      pId.value = '';
+      formTitle.textContent = 'เพิ่มสินค้าใหม่';
+      cancelEdit.hidden = true;
+      pError.textContent = '';
+    }
+
+    document.getElementById('productRows').addEventListener('click', async (e) => {
+      const editId = Number(e.target.dataset.edit);
+      const delId = Number(e.target.dataset.del);
+      if (editId) {
+        const p = products.find((x) => x.id === editId);
+        pId.value = p.id; pName.value = p.name; pImage.value = p.image_url;
+        pPrice.value = p.price; pStock.value = p.stock; pDesc.value = p.description;
+        formTitle.textContent = `แก้ไขสินค้า #${p.id}`;
+        cancelEdit.hidden = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if (delId) {
+        const p = products.find((x) => x.id === delId);
+        if (!confirm(`ลบสินค้า "${p.name}" ใช่หรือไม่?`)) return;
+        try {
+          await api(`/products/${delId}`, { method: 'DELETE' });
+          toast('ลบสินค้าแล้ว');
+          loadProducts();
+        } catch (err) { toast(err.message, 'err'); }
+      }
+    });
+
+    cancelEdit.addEventListener('click', resetForm);
+
+    document.getElementById('productForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: pName.value, image_url: pImage.value, description: pDesc.value,
+        price: Number(pPrice.value), stock: Number(pStock.value),
+      };
+      try {
+        if (pId.value) await api(`/products/${pId.value}`, { method: 'PUT', body });
+        else await api('/products', { method: 'POST', body });
+        toast(pId.value ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มสินค้าแล้ว');
+        resetForm();
+        loadProducts();
+      } catch (err) { pError.textContent = err.message; }
+    });
+
+    // ---------- Orders ----------
+    async function loadOrders() {
+      try {
+        const orders = await api('/orders');
+        document.getElementById('orderRows').innerHTML = orders.length ? orders.map((o) => `
+          <tr>
+            <td>${o.id}</td>
+            <td>${esc(o.shipping_name)}<br><small class="muted">${esc(o.customer_email)}<br>${esc(o.shipping_phone)}<br>${esc(o.shipping_address)}</small></td>
+            <td>${o.items.map((i) => `${esc(i.product_name)} × ${i.quantity}`).join('<br>')}</td>
+            <td>${baht(o.total)}</td>
+            <td><small>${new Date(o.created_at).toLocaleString('th-TH')}</small></td>
+            <td>
+              <select data-order="${o.id}" ${o.status === 'cancelled' ? 'disabled' : ''}>
+                ${Object.entries(STATUS_TH).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </td>
+          </tr>`).join('') : `<tr><td colspan="6" class="center muted">ยังไม่มีคำสั่งซื้อ</td></tr>`;
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    document.getElementById('orderRows').addEventListener('change', async (e) => {
+      const id = e.target.dataset.order;
+      if (!id) return;
+      const status = e.target.value;
+      if (status === 'cancelled' && !confirm('ยกเลิกคำสั่งซื้อนี้? สต็อกสินค้าจะถูกคืนอัตโนมัติ')) {
+        return loadOrders();
+      }
+      try {
+        await api(`/orders/${id}/status`, { method: 'PATCH', body: { status } });
+        toast('อัปเดตสถานะแล้ว');
+      } catch (err) { toast(err.message, 'err'); }
+      loadOrders();
+    });
+
+    loadStats();
+  </script>
+</body>
+</html>

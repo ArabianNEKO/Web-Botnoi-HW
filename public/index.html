@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - สินค้าทั้งหมด</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <section class="hero">
+      <h1>ยินดีต้อนรับสู่ Mini Shop</h1>
+      <p>เลือกสินค้าที่ชอบ ใส่ตะกร้า แล้วสั่งซื้อได้เลย</p>
+    </section>
+
+    <div class="row" style="margin-bottom:20px">
+      <input id="search" placeholder="🔍 ค้นหาสินค้า..." style="max-width:360px">
+    </div>
+
+    <div id="products" class="grid"></div>
+    <p id="empty" class="muted center" hidden>ไม่พบสินค้า</p>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let products = [];
+
+    async function load(q = '') {
+      try {
+        products = await api('/products' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+        render();
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+    }
+
+    function render() {
+      const el = document.getElementById('products');
+      document.getElementById('empty').hidden = products.length > 0;
+      el.innerHTML = products.map((p) => `
+        <div class="product">
+          ${imgOrPlaceholder(p.image_url, p.name)}
+          <div class="product-body">
+            <h3>${esc(p.name)}</h3>
+            <p>${esc(p.description)}</p>
+            <div class="row">
+              <span class="price">${baht(p.price)}</span>
+              <span class="spacer"></span>
+              <span class="stock">${p.stock > 0 ? `คงเหลือ ${p.stock}` : 'สินค้าหมด'}</span>
+            </div>
+            <button class="btn btn-primary btn-block" data-id="${p.id}" ${p.stock > 0 ? '' : 'disabled'}>
+              ${p.stock > 0 ? 'ใส่ตะกร้า' : 'สินค้าหมด'}
+            </button>
+          </div>
+        </div>`).join('');
+    }
+
+    document.getElementById('products').addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.id);
+      if (!id) return;
+      const p = products.find((x) => x.id === id);
+      const inCart = Cart.items.find((i) => i.productId === id)?.quantity || 0;
+      if (inCart >= p.stock) return toast('ในตะกร้ามีครบตามสต็อกแล้ว', 'err');
+      Cart.add(p);
+      toast(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว`);
+    });
+
+    let timer;
+    document.getElementById('search').addEventListener('input', (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => load(e.target.value.trim()), 300);
+    });
+
+    load();
+  </script>
+</body>
+</html>

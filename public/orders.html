@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - คำสั่งซื้อของฉัน</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <h1>คำสั่งซื้อของฉัน</h1>
+    <div id="list"></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    if (!Auth.token) location.href = '/login.html?next=/orders.html';
+
+    (async () => {
+      const el = document.getElementById('list');
+      try {
+        const orders = await api('/orders/my');
+        if (!orders.length) {
+          el.innerHTML = `<div class="card center"><p class="muted">ยังไม่มีคำสั่งซื้อ</p><a class="btn btn-primary" href="/">เริ่มช้อปปิ้ง</a></div>`;
+          return;
+        }
+        el.innerHTML = orders.map((o) => `
+          <div class="card order">
+            <div class="row">
+              <strong>คำสั่งซื้อ #${o.id}</strong>
+              ${statusBadge(o.status)}
+              <span class="spacer"></span>
+              <span class="muted">${new Date(o.created_at).toLocaleString('th-TH')}</span>
+            </div>
+            <ul>
+              ${o.items.map((i) => `<li>${esc(i.product_name)} × ${i.quantity} — ${baht(i.price * i.quantity)}</li>`).join('')}
+            </ul>
+            <div class="row">
+              <span class="muted">จัดส่งถึง: ${esc(o.shipping_name)}, ${esc(o.shipping_phone)}, ${esc(o.shipping_address)}</span>
+              <span class="spacer"></span>
+              <strong>รวม ${baht(o.total)}</strong>
+            </div>
+          </div>`).join('');
+      } catch (e) {
+        el.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+      }
+    })();
+  </script>
+</body>
+</html>

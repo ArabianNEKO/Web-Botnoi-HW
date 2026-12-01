@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Shop - ตะกร้าสินค้า</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <h1>ตะกร้าสินค้า</h1>
+    <div id="content"></div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+    function render() {
+      const items = Cart.items;
+      const el = document.getElementById('content');
+      if (!items.length) {
+        el.innerHTML = `<div class="card center"><p class="muted">ตะกร้าว่างเปล่า</p><a class="btn btn-primary" href="/">ไปเลือกสินค้า</a></div>`;
+        return;
+      }
+      const user = Auth.user;
+      el.innerHTML = `
+        <div class="cart-layout">
+          <div class="card table-wrap">
+            <table>
+              <thead><tr><th></th><th>สินค้า</th><th>ราคา</th><th>จำนวน</th><th>รวม</th><th></th></tr></thead>
+              <tbody>
+                ${items.map((i) => `
+                  <tr>
+                    <td>${i.image_url ? `<img class="thumb" src="${esc(i.image_url)}" alt="">` : '<div class="img-ph">📦</div>'}</td>
+                    <td>${esc(i.name)}</td>
+                    <td>${baht(i.price)}</td>
+                    <td><input class="qty" type="number" min="1" value="${i.quantity}" data-qty="${i.productId}"></td>
+                    <td>${baht(i.price * i.quantity)}</td>
+                    <td><button class="btn btn-ghost btn-sm" data-remove="${i.productId}">ลบ</button></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3>สรุปคำสั่งซื้อ</h3>
+            <div class="summary-row"><span>จำนวนสินค้า</span><span>${Cart.count} ชิ้น</span></div>
+            <div class="summary-row summary-total"><span>ยอดรวม</span><span>${baht(Cart.total)}</span></div>
+            ${user ? `
+              <form id="checkout" style="margin-top:16px">
+                <div class="field"><label>ชื่อผู้รับ</label><input id="sName" required value="${esc(user.name)}"></div>
+                <div class="field"><label>เบอร์โทร</label><input id="sPhone" required pattern="[0-9\\- ]{9,15}" placeholder="08x-xxx-xxxx"></div>
+                <div class="field"><label>ที่อยู่จัดส่ง</label><textarea id="sAddress" rows="3" required></textarea></div>
+                <p class="error" id="error"></p>
+                <button class="btn btn-primary btn-block">ยืนยันการสั่งซื้อ</button>
+              </form>` : `
+              <a class="btn btn-primary btn-block center" style="margin-top:16px" href="/login.html?next=/cart.html">เข้าสู่ระบบเพื่อสั่งซื้อ</a>`}
+          </div>
+        </div>`;
+    }
+
+    document.getElementById('content').addEventListener('change', (e) => {
+      const id = Number(e.target.dataset.qty);
+      if (id) { Cart.setQty(id, Math.max(1, parseInt(e.target.value) || 1)); render(); }
+    });
+
+    document.getElementById('content').addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.remove);
+      if (id) { Cart.remove(id); render(); }
+    });
+
+    document.getElementById('content').addEventListener('submit', async (e) => {
+      if (e.target.id !== 'checkout') return;
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        const order = await api('/orders', {
+          method: 'POST',
+          body: {
+            items: Cart.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+            shipping: { name: sName.value, phone: sPhone.value, address: sAddress.value },
+          },
+        });
+        Cart.clear();
+        toast(`สั่งซื้อสำเร็จ! เลขที่คำสั่งซื้อ #${order.id}`);
+        setTimeout(() => (location.href = '/orders.html'), 1200);
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
